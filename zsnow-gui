@@ -26,6 +26,12 @@ def apply_profile_payload(encoded_payload: str) -> tuple[bool, str]:
             "speed": float(data.get("speed", 1.0)),
             "scale": max(1, int(data.get("scale", 1))),
             "snow_height": max(0, int(data.get("snow_height", 0))),
+            "scenery": bool(data.get("scenery", False)),
+            "scenery_count": max(0, int(data.get("scenery_count", 10))),
+            "scenery_fill": max(0, min(100, int(data.get("scenery_fill", 30)))),
+            "scenery_scale": max(0.1, float(data.get("scenery_scale", 1.0))),
+            "scenery_overlap": bool(data.get("scenery_overlap", True)),
+            "scenery_snow_height": max(0.0, float(data.get("scenery_snow_height", 48.0))),
             "color": str(data.get("color", "FFFFFF")).lstrip("#").upper()[:6].ljust(6, "F"),
             "ignore": str(data.get("ignore", "")).strip(),
         }
@@ -60,7 +66,7 @@ def main() -> int:
 
         gi.require_version("Gtk", "4.0")
         gi.require_version("WebKit", "6.0")
-        from gi.repository import Gio, Gtk, WebKit
+        from gi.repository import GLib, Gio, Gtk, WebKit
     except Exception as exc:
         print(f"Error: GTK 4 / WebKit 6.0 unavailable in runtime ({exc}).", file=sys.stderr)
         return 1

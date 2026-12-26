@@ -201,7 +201,32 @@
 
     <section id="scenery" class="panel">
       <h2 data-i18n="tab_scenery">Scenery</h2>
-      <p class="note">Preview-only tab (not implemented in ZSnoW's Zig layer-shell engine).</p>
+      <div class="grid">
+        <label class="field">
+          <span>Show scenery (--scenery)</span>
+          <input id="scenery-enabled" type="checkbox" />
+        </label>
+        <label class="field">
+          <span>Allow overlap (--scenery-overlap)</span>
+          <input id="scenery-overlap" type="checkbox" checked />
+        </label>
+        <label class="field">
+          <span># Items (--scenery-count): <strong id="scenery-count-val">10</strong></span>
+          <input id="scenery-count" type="range" min="0" max="40" step="1" value="10" />
+        </label>
+        <label class="field">
+          <span>% Window fill (--scenery-fill): <strong id="scenery-fill-val">30</strong>%</span>
+          <input id="scenery-fill" type="range" min="0" max="100" step="5" value="30" />
+        </label>
+        <label class="field">
+          <span>Scale (--scenery-scale): <strong id="scenery-scale-val">1.0</strong></span>
+          <input id="scenery-scale" type="range" min="0.5" max="3.0" step="0.1" value="1.0" />
+        </label>
+        <label class="field">
+          <span>On scenery snow height (--scenery-snow-height px): <strong id="scenery-snow-height-val">48</strong></span>
+          <input id="scenery-snow-height" type="range" min="0" max="200" step="2" value="48" />
+        </label>
+      </div>
     </section>
 
     <section id="celestials" class="panel">
@@ -287,6 +312,12 @@
       speed: document.getElementById("speed"),
       scale: document.getElementById("scale"),
       snowHeight: document.getElementById("snow-height"),
+      sceneryEnabled: document.getElementById("scenery-enabled"),
+      sceneryOverlap: document.getElementById("scenery-overlap"),
+      sceneryCount: document.getElementById("scenery-count"),
+      sceneryFill: document.getElementById("scenery-fill"),
+      sceneryScale: document.getElementById("scenery-scale"),
+      scenerySnowHeight: document.getElementById("scenery-snow-height"),
       ignore: document.getElementById("ignore"),
       cmd: document.getElementById("cmd"),
       lang: document.getElementById("lang"),
@@ -302,6 +333,12 @@
         speed: Math.max(0.1, Number(els.speed.value) || 1.0),
         scale: Math.max(1, Number(els.scale.value) || 1),
         snow_height: Math.max(0, Number(els.snowHeight.value) || 0),
+        scenery: Boolean(els.sceneryEnabled.checked),
+        scenery_overlap: Boolean(els.sceneryOverlap.checked),
+        scenery_count: Math.max(0, Number(els.sceneryCount.value) || 0),
+        scenery_fill: Math.max(0, Math.min(100, Number(els.sceneryFill.value) || 0)),
+        scenery_scale: Math.max(0.1, Number(els.sceneryScale.value) || 1.0),
+        scenery_snow_height: Math.max(0, Number(els.scenerySnowHeight.value) || 0),
         color: hex,
         ignore: els.ignore.value.trim()
       };
@@ -322,6 +359,10 @@
       document.getElementById("speed-val").textContent = p.speed.toFixed(1);
       document.getElementById("scale-val").textContent = String(p.scale);
       document.getElementById("snow-height-val").textContent = String(p.snow_height);
+      document.getElementById("scenery-count-val").textContent = String(p.scenery_count);
+      document.getElementById("scenery-fill-val").textContent = String(p.scenery_fill);
+      document.getElementById("scenery-scale-val").textContent = p.scenery_scale.toFixed(1);
+      document.getElementById("scenery-snow-height-val").textContent = String(p.scenery_snow_height);
 
       const parts = [
         "flatpak run io.github.storcke64.zsnow",
@@ -333,6 +374,10 @@
         `--snow-height ${p.snow_height}`,
         `--color ${p.color}`
       ];
+      if (p.scenery) {
+        parts.push("--scenery", `--scenery-count ${p.scenery_count}`, `--scenery-fill ${p.scenery_fill}`, `--scenery-scale ${p.scenery_scale.toFixed(1)}`, `--scenery-snow-height ${p.scenery_snow_height}`);
+        if (p.scenery_overlap) parts.push("--scenery-overlap");
+      }
       if (p.ignore) parts.push(`--ignore ${p.ignore}`);
       els.cmd.value = parts.join(" ");
       syncParticles();
@@ -346,6 +391,12 @@
       if (profile.speed !== undefined && profile.speed !== null) els.speed.value = String(profile.speed);
       if (profile.scale !== undefined && profile.scale !== null) els.scale.value = String(profile.scale);
       if (profile.snow_height !== undefined && profile.snow_height !== null) els.snowHeight.value = String(profile.snow_height);
+      if (profile.scenery !== undefined) els.sceneryEnabled.checked = Boolean(profile.scenery);
+      if (profile.scenery_overlap !== undefined) els.sceneryOverlap.checked = Boolean(profile.scenery_overlap);
+      if (profile.scenery_count !== undefined && profile.scenery_count !== null) els.sceneryCount.value = String(profile.scenery_count);
+      if (profile.scenery_fill !== undefined && profile.scenery_fill !== null) els.sceneryFill.value = String(profile.scenery_fill);
+      if (profile.scenery_scale !== undefined && profile.scenery_scale !== null) els.sceneryScale.value = String(profile.scenery_scale);
+      if (profile.scenery_snow_height !== undefined && profile.scenery_snow_height !== null) els.scenerySnowHeight.value = String(profile.scenery_snow_height);
       if (typeof profile.color === "string" && profile.color.trim()) {
         const clean = profile.color.replace(/[^0-9A-Fa-f]/g, "").toUpperCase().padEnd(6, "F").slice(0, 6);
         els.color.value = "#" + clean;
@@ -371,6 +422,12 @@
       els.speed.value = vintage ? "0.8" : "1.0";
       els.scale.value = vintage ? "2" : "1";
       els.snowHeight.value = vintage ? "80" : "0";
+      els.sceneryEnabled.checked = vintage ? false : true;
+      els.sceneryOverlap.checked = true;
+      els.sceneryCount.value = "10";
+      els.sceneryFill.value = "30";
+      els.sceneryScale.value = "1.0";
+      els.scenerySnowHeight.value = "48";
       els.ignore.value = "";
       updateCommand();
     }
@@ -382,7 +439,7 @@
       document.getElementById(id).addEventListener("click", () => setDefaults(true))
     );
 
-    [els.type, els.layer, els.color, els.particles, els.speed, els.scale, els.snowHeight, els.ignore]
+    [els.type, els.layer, els.color, els.particles, els.speed, els.scale, els.snowHeight, els.sceneryEnabled, els.sceneryOverlap, els.sceneryCount, els.sceneryFill, els.sceneryScale, els.scenerySnowHeight, els.ignore]
       .forEach(el => el.addEventListener("input", updateCommand));
     els.lang.addEventListener("change", applyLang);
 

@@ -27,8 +27,6 @@ stop_zsnow() {
     fi
     rm -f "$PIDFILE"
   fi
-        run_host pkill -x zsnow 2>/dev/null || true
-        true
   run_host pkill -x zsnow 2>/dev/null || true
 }
 
@@ -58,9 +56,19 @@ if not (speed > 0):
     speed = 1.0
 scale = max(1, int(d.get("scale", 1)))
 snow_height = max(0, int(d.get("snow_height", 0)))
+scenery = "1" if d.get("scenery", False) else "0"
+scenery_count = max(0, int(d.get("scenery_count", 10)))
+scenery_fill = max(0, min(100, int(d.get("scenery_fill", 30))))
+scenery_scale = max(0.1, float(d.get("scenery_scale", 1.0)))
+scenery_overlap = "1" if d.get("scenery_overlap", True) else "0"
+scenery_snow_height = max(0.0, float(d.get("scenery_snow_height", 48.0)))
 color = re.sub(r"[^0-9A-Fa-f]", "", str(d.get("color", "FFFFFF"))).upper()[:6].ljust(6, "F")
 ignore = str(d.get("ignore", "")).strip()
-for v in (ptype, layer, str(particles), f"{speed:.2f}", str(scale), str(snow_height), color, ignore):
+for v in (
+    ptype, layer, str(particles), f"{speed:.2f}", str(scale), str(snow_height),
+    scenery, str(scenery_count), str(scenery_fill), f"{scenery_scale:.2f}",
+    scenery_overlap, f"{scenery_snow_height:.1f}", color, ignore
+):
     print(v)
 PY
 )
@@ -70,8 +78,14 @@ PY
     speed="${vals[3]}"
     scale="${vals[4]}"
     snow_height="${vals[5]}"
-    color="${vals[6]}"
-    ignore="${vals[7]}"
+    scenery="${vals[6]}"
+    scenery_count="${vals[7]}"
+    scenery_fill="${vals[8]}"
+    scenery_scale="${vals[9]}"
+    scenery_overlap="${vals[10]}"
+    scenery_snow_height="${vals[11]}"
+    color="${vals[12]}"
+    ignore="${vals[13]}"
 
     stop_zsnow
     args=(
@@ -83,6 +97,18 @@ PY
       --snow-height "$snow_height"
       --color "$color"
     )
+    if [ "$scenery" = "1" ]; then
+      args+=(
+        --scenery
+        --scenery-count "$scenery_count"
+        --scenery-fill "$scenery_fill"
+        --scenery-scale "$scenery_scale"
+        --scenery-snow-height "$scenery_snow_height"
+      )
+      if [ "$scenery_overlap" = "1" ]; then
+        args+=(--scenery-overlap)
+      fi
+    fi
     if [ -n "$ignore" ]; then
       args+=(--ignore "$ignore")
     fi

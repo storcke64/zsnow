@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+# ZSnoW native GUI wrapper (GTK 4 + WebKit 6.0) with host profile apply bridge
+import json
+import threading
+import os
+import subprocess
+import sys
+import urllib.parse
+from pathlib import Path
+
+GUI_PATH = Path(os.environ.get("ZSNOW_GUI_HTML", "/app/share/zsnow/zsnow-control-panel.html"))
+HOST_CFG_DIR = Path.home() / ".config" / "zsnow"
+PROFILE_PATH = HOST_CFG_DIR / "profile.json"
+
+
+def apply_profile_payload(encoded_payload: str) -> tuple[bool, str]:
+    try:
+        raw = urllib.parse.unquote(encoded_payload)
+        data = json.loads(raw)
+        profile = {
+            "type": data.get("type", "snow") if data.get("type") in ("snow", "rain") else "snow",
+            "layer": data.get("layer", "background")
+            if data.get("layer") in ("background", "bottom", "top", "overlay")
+            else "background",
+            "particles": max(0, int(data.get("particles", 200))),
+            "speed": float(data.get("speed", 1.0)),
+            "scale": max(1, int(data.get("scale", 1))),
+            "snow_height": max(0, int(data.get("snow_height", 0))),
+            "color": str(data.get("color", "FFFFFF")).lstrip("#").upper()[:6].ljust(6, "F"),
+            "ignore": str(data.get("ignore", "")).strip(),
+        }
+        if not (profile["speed"] > 0):
+            profile["speed"] = 1.0
+
+        HOST_CFG_DIR.mkdir(parents=True, exist_ok=True)
+        PROFILE_PATH.write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
+
+        if Path("/.flatpak-info").is_file() and subprocess.call(["which", "flatpak-spawn"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0:
+            cmd = ["flatpak-spawn", "--host", "flatpak", "run", "--command=zsnow-ctl", "io.github.storcke64.zsnow", "apply"]
+        else:
+            cmd = ["/app/bin/zsnow-ctl", "apply"] if Path("/app/bin/zsnow-ctl").is_file() else ["zsnow-ctl", "apply"]
+
+        res = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        if res.returncode != 0:
+            return False, (res.stderr or res.stdout or "zsnow-ctl apply failed").strip()
+        return True, "Applied to background ZSnoW overlay."
+    except Exception as exc:
+        return False, str(exc)
+
+
+def main() -> int:
+    if not GUI_PATH.is_file():
+        print(f"Error: GUI file not found at {GUI_PATH}", file=sys.stderr)
+        return 1
+
+    os.environ.setdefault("NO_AT_BRIDGE", "1")
+
+    try:
+        import gi
+
+        gi.require_version("Gtk", "4.0")
+        gi.require_version("WebKit", "6.0")
+        from gi.repository import Gio, Gtk, WebKit
+    except Exception as exc:
+        print(f"Error: GTK 4 / WebKit 6.0 unavailable in runtime ({exc}).", file=sys.stderr)
+        return 1
+
+    def on_activate(app: Gtk.Application) -> None:
+        win = Gtk.ApplicationWindow(application=app, title="ZSnoW Settings")
+        win.set_default_size(1024, 720)
+
+        webview = WebKit.WebView()
+        settings = webview.get_settings()
+        settings.set_enable_javascript(True)
+        settings.set_allow_file_access_from_file_urls(True)
+
+        def _request_uri(dec: WebKit.PolicyDecision) -> str:
+            nav_action = getattr(dec, "get_navigation_action", None)
+            if callable(nav_action):
+                action = nav_action()
+                if action is not None:
+                    req = action.get_request()
+                    if req is not None:
+                        return req.get_uri() or ""
+            get_req = getattr(dec, "get_request", None)
+            if callable(get_req):
+                req = get_req()
+                if req is not None:
+                    return req.get_uri() or ""
+            return ""
+
+        def on_decide_policy(
+            view: WebKit.WebView,
+            decision: WebKit.PolicyDecision,
+            decision_type: WebKit.PolicyDecisionType,
+        ) -> bool:
+            if decision_type == WebKit.PolicyDecisionType.NAVIGATION_ACTION:
+                uri = _request_uri(decision)
+                if uri.startswith("zsnow-apply://"):
+                    decision.ignore()
+                    payload = uri[len("zsnow-apply://") :]
+                    def _worker(p=payload, v=view):
+                        try:
+                            ok, msg = apply_profile_payload(p)
+                        except Exception as exc:
+                            ok, msg = False, str(exc)
+                        def _ui():
+                            js_msg = json.dumps({"ok": ok, "message": msg})
+                            script = f"if (window.__zsnowApplyResult) {{ window.__zsnowApplyResult({js_msg}); }}"
+                            if v.get_mapped() and hasattr(v, "evaluate_javascript"):
+                                try:
+                                    v.evaluate_javascript(script, -1, None, None, None, None)
+                                except TypeError:
+                                    v.evaluate_javascript(script, -1, None, None, None)
+                            return False
+                        GLib.idle_add(_ui)
+                    threading.Thread(target=_worker, daemon=True).start()
+                    return True
+                if not uri.startswith(GUI_PATH.as_uri()):
+                    decision.ignore()
+                    return True
+            elif decision_type == WebKit.PolicyDecisionType.NEW_WINDOW_ACTION:
+                decision.ignore()
+                return True
+            return False
+
+        def on_load_changed(view: WebKit.WebView, load_event: WebKit.LoadEvent) -> None:
+            if load_event == WebKit.LoadEvent.FINISHED and PROFILE_PATH.is_file():
+                try:
+                    raw = PROFILE_PATH.read_text(encoding="utf-8")
+                    json.loads(raw)
+                    script = (
+                        f"if (window.zsnowLoadProfile) {{ window.zsnowLoadProfile({raw}); }}"
+                    )
+                    if hasattr(view, "evaluate_javascript"):
+                        try:
+                            view.evaluate_javascript(script, -1, None, None, None, None)
+                        except TypeError:
+                            view.evaluate_javascript(script, -1, None, None, None)
+                except Exception:
+                    pass
+
+        webview.connect("decide-policy", on_decide_policy)
+        webview.connect("load-changed", on_load_changed)
+        webview.load_uri(GUI_PATH.as_uri())
+
+        win.set_child(webview)
+        win.present()
+
+    app = Gtk.Application(application_id="io.github.storcke64.zsnow.gui", flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+    app.connect("activate", on_activate)
+    return app.run(sys.argv[:1])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

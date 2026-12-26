@@ -1,0 +1,51 @@
+{
+  "app-id": "io.github.storcke64.zsnow",
+  "runtime": "org.gnome.Platform",
+  "runtime-version": "51",
+  "sdk": "org.gnome.Sdk",
+  "command": "zsnow",
+  "finish-args": [
+    "--socket=wayland",
+    "--socket=fallback-x11",
+    "--share=ipc",
+    "--device=dri",
+    "--filesystem=xdg-config/zsnow:rw",
+    "--env=NO_AT_BRIDGE=1",
+    "--talk-name=org.freedesktop.Flatpak"
+  ],
+  "modules": [
+    {
+      "name": "zsnow-app",
+      "buildsystem": "simple",
+      "build-commands": [
+        "install -Dm755 zsnow /app/bin/zsnow",
+        "install -Dm755 zsnow-gui /app/bin/zsnow-gui",
+        "install -Dm755 zsnow-ctl /app/bin/zsnow-ctl",
+        "install -Dm644 zsnow-control-panel.html /app/share/zsnow/zsnow-control-panel.html",
+        "install -Dm644 io.github.storcke64.zsnow.desktop /app/share/applications/io.github.storcke64.zsnow.desktop"
+      ],
+      "sources": [
+        {
+          "type": "file",
+          "path": "zsnow"
+        },
+        {
+          "type": "file",
+          "path": "zsnow-gui"
+        },
+        {
+          "type": "file",
+          "path": "zsnow-ctl"
+        },
+        {
+          "type": "file",
+          "path": "zsnow-control-panel.html"
+        },
+        {
+          "type": "file",
+          "path": "io.github.storcke64.zsnow.desktop"
+        }
+      ]
+    }
+  ]
+}

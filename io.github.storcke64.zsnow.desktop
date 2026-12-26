@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=ZSnoW
+Comment=Wayland snow and rain particle overlay
+Exec=zsnow
+Type=Application
+Categories=Utility;Amusement;
+Terminal=false
+Actions=Settings;
+
+[Desktop Action Settings]
+Name=ZSnoW Settings (GUI)
+Exec=zsnow-gui
